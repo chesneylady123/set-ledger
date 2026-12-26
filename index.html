@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Set Ledger">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Set Ledger</title>
+<meta name="claude:search" content="Workout log and weekly volume tracker for the phone. Log sets, reps and weight, see sets and Weekly Net Stimulus per muscle over the last 7 days, and compare training splits in a calculator.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one phone column, a training-logbook feel, tab bar pinned at the bottom */
+:root{--bg:#eef1f4;--card:#fff;--fg:#14202b;--mut:#5b6875;--line:#d5dce3;--acc:#1f5fd1;--on:#fff;--good:#1d7a43;--bad:#b4372f;
+--disp:'Barlow Condensed','Arial Narrow',sans-serif;--body:Inter,system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f151b;--card:#18212a;--fg:#e8eef4;--mut:#98a6b4;--line:#2c3844;--acc:#78a7ff;--on:#0b1220;--good:#63cf8e;--bad:#ff8b80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f151b;--card:#18212a;--fg:#e8eef4;--mut:#98a6b4;--line:#2c3844;--acc:#78a7ff;--on:#0b1220;--good:#63cf8e;--bad:#ff8b80;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 var(--body)}
+main{max-width:480px;margin:0 auto;padding-block:16px 88px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2{font-family:var(--disp);margin:0;letter-spacing:.01em}h1{font-size:34px}h2{font-size:22px;margin:22px 0 8px}
+p{margin:6px 0}.mut{color:var(--mut);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:10px}
+label{display:block;font-size:12px;color:var(--mut);margin-bottom:3px}
+input,select,button{font:inherit;font-size:16px;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 10px;box-sizing:border-box}
+input,select{width:100%;min-width:0}
+button{cursor:pointer}button.go{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:600;width:100%;margin-top:12px}
+button:disabled{opacity:.5}:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.item:first-child{border-top:0}
+.item>div{min-width:0;overflow-wrap:anywhere}
+.num{font:700 24px var(--disp);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.good{color:var(--good)}.bad{color:var(--bad)}
+.bar{height:6px;background:var(--line);border-radius:3px;margin-top:5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right}td:first-child,th:first-child{text-align:left}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+nav button{flex:1;border:0;border-radius:0;min-height:56px;color:var(--mut);font:600 18px var(--disp)}
+nav button[aria-current="true"]{color:var(--acc);box-shadow:inset 0 3px var(--acc)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips label{display:flex;gap:4px;align-items:center;font-size:13px;color:var(--fg)}.chips input{width:auto;min-height:0}
+</style>
+<style>body{margin:0}[hidden]{display:none!important}main{padding-top:calc(16px + env(safe-area-inset-top,0px))!important}</style>
+</head>
+<body>
+<main>
+<h1>Set Ledger</h1>
+<p class="mut" id="status" role="status">Loading your log…</p>
+
+<section id="t-log">
+ <div class="card">
+  <div><label for="date">Date</label><input type="date" id="date"></div>
+  <div style="margin-top:10px"><label for="ex">Exercise</label><select id="ex"></select></div>
+  <p class="mut" id="last"></p>
+  <div class="row">
+   <div><label for="sets">Hard sets</label><input id="sets" type="number" inputmode="decimal" min="0.5" step="0.5" value="1"></div>
+   <div><label for="reps">Reps</label><input id="reps" type="number" inputmode="numeric" min="0"></div>
+   <div><label for="kg">Weight (kg)</label><input id="kg" type="number" inputmode="decimal" step="0.5"></div>
+  </div>
+  <button class="go" id="add" disabled>Log sets</button>
+ </div>
+ <h2 id="dayh">This day</h2><div class="card" id="day"></div>
+ <h2>Recent days</h2><div class="card" id="recent"></div>
+</section>
+
+<section id="t-vol" hidden>
+ <h2>Last 7 days</h2>
+ <p class="mut">Direct sets count 1, assisting muscles 0.33. Net stimulus assumes you repeat this week's pattern.</p>
+ <div class="card" id="vol"></div>
+</section>
+
+<section id="t-calc" hidden>
+ <h2>Calculator</h2>
+ <div class="card">
+  <div class="row" style="margin-top:0">
+   <div><label for="cf">Times a week</label><input id="cf" type="number" inputmode="numeric" min="1" max="7" value="3"></div>
+   <div><label for="cs">Sets a session</label><input id="cs" type="number" inputmode="decimal" min="0" step="0.5" value="2"></div>
+   <div><label>Net stimulus</label><div class="num" id="cr"></div></div>
+  </div>
+ </div>
+ <div class="card"><table id="grid"></table></div>
+ <p class="mut">Schoenfeld curve, fitted to your wnscalculator.com screenshots. Sessions are spread across the week. This is a model for comparing plans, not a prediction of growth.</p>
+</section>
+
+<section id="t-set" hidden>
+ <h2>Model settings</h2>
+ <div class="card"><div class="row" style="margin-top:0;grid-template-columns:1fr 1fr">
+  <div><label for="mv">Maintenance sets</label><input id="mv" type="number" min="1" max="5" step="0.5" value="3"></div>
+  <div><label for="dur">Stimulus hours</label><input id="dur" type="number" min="24" max="72" value="48"></div>
+ </div></div>
+ <h2>Add an exercise</h2>
+ <div class="card">
+  <label for="nn">Name</label><input id="nn" maxlength="60">
+  <div style="margin-top:10px"><label for="np">Main muscle</label><select id="np"></select></div>
+  <p class="mut">Assisting muscles (0.33 of a set each)</p><div class="chips" id="ns"></div>
+  <button class="go" id="addex" disabled>Add exercise</button>
+ </div>
+ <h2>Backup</h2><div class="card"><button id="bak">Save backup file</button> <button id="exp">Export CSV</button><div style="margin-top:10px"><label for="res">Restore from a backup file</label><input type="file" id="res" accept=".json,application/json"></div></div>
+</section>
+</main>
+<nav>
+ <button data-t="log" aria-current="true">Log</button><button data-t="vol">Volume</button><button data-t="calc">Calculator</button><button data-t="set">Settings</button>
+</nav>
+<script>
+const $=id=>document.getElementById(id);
+const M=['Chest','Back','Front delts','Side delts','Rear delts','Biceps','Triceps','Quads','Hamstrings','Glutes','Calves','Abs','Forearms'];
+const BASE=`Bench press|Chest|Front delts,Triceps
+Incline press|Chest|Front delts,Triceps
+Chest fly|Chest|
+Overhead press|Front delts|Side delts,Triceps
+Lateral raise|Side delts|
+Reverse fly|Rear delts|
+Pull-up|Back|Biceps
+Lat pulldown|Back|Biceps
+Row|Back|Biceps,Rear delts
+Biceps curl|Biceps|Forearms
+Triceps extension|Triceps|
+Squat|Quads|Glutes
+Leg press|Quads|Glutes
+Leg extension|Quads|
+Romanian deadlift|Hamstrings|Glutes
+Leg curl|Hamstrings|
+Hip thrust|Glutes|
+Calf raise|Calves|
+Cable crunch|Abs|
+Wrist curl|Forearms|`.split('\n').map(l=>{const [n,p,s]=l.split('|');return{n,p,s:s?s.split(','):[]}});
+let days={},cfg={mv:3,dur:48,custom:[]},store=null,ready=false;
+const exs=()=>BASE.concat(cfg.custom||[]);
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const dayNo=s=>Math.round(Date.parse(s+'T00:00:00Z')/864e5);
+const nice=s=>new Date(s+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+const el=(t,txt,c)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e};
+
+/* stimulus of n sets in one session: 1 set = 1, 6 sets = 2 */
+const S=n=>n<=0?0:n<1?n:Math.round((1+Math.log(n)/Math.log(6))*100)/100;
+/* sessions: [{t: hour in week, sets}] ; the week repeats, so cover wraps round */
+function wns(sessions){
+ const dur=+cfg.dur||48,cover=new Array(168).fill(0);
+ sessions.forEach(x=>{for(let h=0;h<Math.round(dur);h++)cover[(Math.round(x.t)+h)%168]=1});
+ const atrophyDays=(168-cover.reduce((a,b)=>a+b,0))/24;
+ const rate=S(+cfg.mv||3)/(7-dur/24);
+ return sessions.reduce((a,x)=>a+S(x.sets),0)-atrophyDays*rate;
+}
+const planned=(f,s)=>wns(Array.from({length:f},(_,i)=>({t:i*168/f,sets:s})));
+const sign=v=>(Math.abs(v)<.005?'0.00':(v>0?'+':'')+v.toFixed(2));
+const cls=v=>'num '+(v>.005?'good':v<-.005?'bad':'');
+
+function item(left,sub,right){const r=el('div',null,'item'),d=el('div');d.append(el('div',left),el('div',sub,'mut'));r.append(d);if(right)r.append(right);return r}
+function renderDay(){
+ const k=$('date').value,box=$('day');box.replaceChildren();
+ $('dayh').textContent=k===iso(new Date())?'Today':k?nice(k):'This day';
+ const list=days[k]||[];
+ if(!list.length)box.append(el('div',ready?'Nothing logged. Pick an exercise above and tap Log sets.':'Your sets will appear here.','mut'));
+ list.forEach(e=>{const b=el('button','Remove');let armed;
+  b.onclick=()=>{if(!armed){armed=1;b.textContent='Confirm';setTimeout(()=>{armed=0;b.textContent='Remove'},3000);return}save(k,(days[k]||[]).filter(x=>x.id!==e.id))};
+  box.append(item(e.ex,e.sets+(e.sets==1?' set':' sets')+(e.reps?' × '+e.reps+' reps':'')+(e.kg!==''&&e.kg!=null?' at '+e.kg+' kg':''),b))});
+}
+function renderRecent(){
+ const box=$('recent');box.replaceChildren();
+ const keys=Object.keys(days).filter(k=>days[k].length).sort().reverse().slice(0,8);
+ if(!keys.length)box.append(el('div','Past sessions will be listed here.','mut'));
+ keys.forEach(k=>{const b=el('button','Open');b.onclick=()=>{$('date').value=k;render();scrollTo(0,0)};
+  box.append(item(nice(k),[...new Set(days[k].map(e=>e.ex))].join(', '),b))});
+}
+function renderVol(){
+ const today=dayNo(iso(new Date())),per={};M.forEach(m=>per[m]={});
+ const info=Object.fromEntries(exs().map(e=>[e.n,e]));
+ for(const k in days){const o=dayNo(k)-(today-6);if(o<0||o>6)continue;
+  days[k].forEach(e=>{const x=info[e.ex]||e;const add=(m,w)=>{if(per[m])per[m][o]=(per[m][o]||0)+e.sets*w};add(x.p,1);(x.s||[]).forEach(m=>add(m,.33))})}
+ const rows=M.map(m=>{const s=Object.entries(per[m]).map(([o,n])=>({t:o*24,sets:n}));return{m,sets:s.reduce((a,x)=>a+x.sets,0),n:s.length,w:wns(s)}}).sort((a,b)=>b.sets-a.sets);
+ const max=Math.max(10,...rows.map(r=>r.sets)),box=$('vol');box.replaceChildren();
+ rows.forEach(r=>{const v=el('div',r.n?sign(r.w):'–',r.n?cls(r.w):'num mut');const it=item(r.m,+r.sets.toFixed(2)+(+r.sets.toFixed(2)===1?' set':' sets')+' in '+r.n+(r.n===1?' session':' sessions'),v);
+  const bar=el('div',null,'bar'),i=el('i');i.style.width=r.sets/max*100+'%';bar.append(i);it.firstChild.style.flex='1';it.firstChild.append(bar);box.append(it)});
+}
+function renderCalc(){
+ const f=Math.min(7,Math.max(1,Math.round(+$('cf').value||1))),v=planned(f,+$('cs').value||0);
+ $('cr').textContent=sign(v);$('cr').className=cls(v);
+ const t=$('grid');t.replaceChildren();
+ const h=t.insertRow();['Sets a session','1×','2×','3×'].forEach(x=>h.append(el('th',x)));
+ [1,2,3,4].forEach(s=>{const r=t.insertRow();r.append(el('td',s));[1,2,3].forEach(n=>r.append(el('td',sign(planned(n,s)))))});
+}
+function renderExs(){
+ const sel=$('ex'),cur=sel.value;sel.replaceChildren(...exs().map(e=>el('option',e.n)));if(exs().some(e=>e.n===cur))sel.value=cur;lastTime();
+}
+function lastTime(){
+ const n=$('ex').value;let t='';
+ for(const k of Object.keys(days).sort().reverse()){const e=[...days[k]].reverse().find(x=>x.ex===n);
+  if(e){t='Last time, '+nice(k)+': '+e.sets+' × '+(e.reps||'?')+(e.kg!==''&&e.kg!=null?' at '+e.kg+' kg':'');break}}
+ $('last').textContent=t;
+}
+function render(){renderDay();renderRecent();renderVol();renderCalc();lastTime()}
+
+/* storage */
+const queue={},pending={};
+function chain(key,fn){pending[key]=(pending[key]||0)+1;
+ queue[key]=(queue[key]||Promise.resolve()).then(fn).then(()=>{$('status').textContent='Saved'},()=>{$('status').textContent='That change did not save. Check your connection and try again.'}).finally(()=>pending[key]--)}
+function local(){try{localStorage.setItem('ledger',JSON.stringify({days,cfg}))}catch(e){$('status').textContent='This browser is blocking storage, so entries will be lost when you close the page.'}}
+function save(k,list){days[k]=list;render();store?chain(k,()=>store.days.doc(k).set({date:k,entries:list})):local()}
+function saveCfg(){renderExs();render();const c={...cfg};store?chain('cfg',()=>store.cfg.set(c)):local()}
+function go(){ready=true;$('add').disabled=$('addex').disabled=false;render()}
+function useLocal(){
+ store=null;try{const d=JSON.parse(localStorage.getItem('ledger'));if(d){days=d.days||{};cfg={...cfg,...d.cfg}}}catch(e){}
+ $('status').textContent='Saving on this device only.';syncCfg();go();
+}
+function syncCfg(){$('mv').value=cfg.mv;$('dur').value=cfg.dur;renderExs()}
+
+$('date').value=iso(new Date());
+M.forEach(m=>{$('np').append(el('option',m));const l=el('label'),c=el('input');c.type='checkbox';c.value=m;l.append(c,m);$('ns').append(l)});
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>{x.setAttribute('aria-current',x===b);$('t-'+x.dataset.t).hidden=x!==b});render();scrollTo(0,0)});
+$('date').onchange=render;$('ex').onchange=lastTime;$('cf').oninput=$('cs').oninput=renderCalc;
+$('add').onclick=()=>{
+ const k=$('date').value,sets=+$('sets').value,x=exs().find(e=>e.n===$('ex').value);
+ if(!k||!(sets>0&&sets<=50)){$('status').textContent='Enter a date and a number of sets above zero.';return}
+ save(k,[...(days[k]||[]),{id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),ex:x.n,p:x.p,s:x.s,sets,reps:+$('reps').value||'',kg:$('kg').value===''?'':+$('kg').value}]);
+};
+$('mv').onchange=$('dur').onchange=()=>{cfg.mv=Math.min(5,Math.max(1,+$('mv').value||3));cfg.dur=Math.min(72,Math.max(24,+$('dur').value||48));syncCfg();saveCfg()};
+$('addex').onclick=()=>{
+ const n=$('nn').value.trim();if(!n||exs().some(e=>e.n.toLowerCase()===n.toLowerCase())){$('status').textContent='Give the exercise a new name.';return}
+ const p=$('np').value,s=[...$('ns').querySelectorAll(':checked')].map(c=>c.value).filter(m=>m!==p);
+ cfg.custom=[...(cfg.custom||[]),{n,p,s}];$('nn').value='';saveCfg();$('ex').value=n;$('status').textContent=n+' added';
+};
+renderExs();render();
+
+/* backup and restore */
+async function give(name,type,data){
+ const f=new File([data],name,{type});
+ if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
+ const l=document.createElement('a');l.href=URL.createObjectURL(f);l.download=name;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(l.href),60000);
+}
+$('exp').onclick=()=>{
+ const q=v=>'"'+String(v??'').replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
+ const rows=['date,exercise,sets,reps,kg'];Object.keys(days).sort().forEach(k=>days[k].forEach(e=>rows.push([k,q(e.ex),e.sets,e.reps,e.kg].join(','))));
+ give('set-ledger.csv','text/csv',rows.join('\n'));
+};
+$('bak').onclick=()=>give('set-ledger-backup.json','application/json',JSON.stringify({days,cfg}));
+$('res').onchange=async()=>{
+ const f=$('res').files[0];if(!f)return;
+ try{const d=JSON.parse(await f.text());
+  if(!d.days||!Object.values(d.days).every(Array.isArray))throw 0;
+  days={...days,...d.days};cfg={...cfg,...d.cfg};local();syncCfg();render();$('status').textContent='Backup restored.';
+ }catch(e){$('status').textContent='That file is not a Set Ledger backup.'}
+ $('res').value='';
+};
+useLocal();
+navigator.storage?.persist?.();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+
+</body>
+</html>
